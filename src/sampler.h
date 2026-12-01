@@ -16,8 +16,8 @@ internal model_params MakeParams(F64 Alpha, F64 Lambda, F64 Theta, F64 Kappa0, F
 /*
 * Computing the covariance matrix 
 * We have closed forms for the first row/col
-* We use Gauss Jacobi quadrature for C_{1, j} because of the singularity near 0
-* We use Gauss Legendre for the other integrals
+* We use Gauss Legendre for the cross terms and the smooth block
+* We use Gauss Jacobi for C_{1, 1}
 */
 #define N_GL 20
 #define N_GJ 20

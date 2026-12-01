@@ -1,0 +1,4 @@
+- [x] Compute the covariance matrix
+- [ ] Stress test numerical stability and sanity of the covariance matrix
+    - Second round appears to be finnicky, maybe increase GJ nodes ?
+- [ ] Compute LDL Transform of the covariance matrix

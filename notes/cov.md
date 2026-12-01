@@ -24,74 +24,74 @@ F[i-2,q] = f(h * (i - 1 + GLNodes[q]))
 C[i,j]   = h * sum over q of GLWeights[q] * F[i-2,q] * F[j-2,q]
 ```
 
-**Cross terms, `i = 1, j >= 2`.** The factor `f(h*v)` is singular at zero. Define `Reg(v) = v^(1-Alpha) * f(h*v)`, which stays finite there. The code generates a 20-point Gauss–Jacobi rule on `[0,1]` with weight function `v^(Alpha-1)`. The stored weight includes the interval width and the regularized first factor:
+**Cross terms, `i = 1, j >= 2`.** The factor `f(h*v)` contains the singular power `v^(Alpha-1)`. Set `u = v^Alpha`, so `v^(Alpha-1) dv = du / Alpha`. The resulting integral uses the same 20 Gauss–Legendre nodes on `[0,1]` as the smooth block. Each node supplies a different coordinate for the two kernel factors. The weights include the interval width through `z`.
 
 ```text
-GJWeights[q] = h * JacobiWeight[q] * Reg(GJNodes[q])
-C[1,j]       = sum over q of GJWeights[q] * f(h * (j - 1 + GJNodes[q]))
+z           = Lambda * h^Alpha
+u           = GLNodes[q]
+LagNodes[q] = u^(1/Alpha)
+Weights[q]  = GLWeights[q] * (z / Alpha) * E(Alpha, Alpha, -z*u)
+C[1,j]      = sum over q of Weights[q] * f(h * (j - 1 + LagNodes[q]))
 ```
 
-**First kernel variance, `C[1,1]`.** Here the integrand is `f(h*v)^2`, so its singular power is `v^(2*Alpha-2)`. The substitution `v = u^p`, with `p = Alpha/(2*Alpha-1)`, changes that power, including the Jacobian, to `u^(Alpha-1)`. This lets the diagonal reuse the cross-term nodes and weights. Dividing by `Reg(u)` cancels the first factor already included in `GJWeights`. The code evaluates `Reg` directly through the Mittag-Leffler function.
+**First kernel variance, `C[1,1]`.** Here the integrand is `f(h*v)^2`, so its singular power is `v^(2*Alpha-2)`. The substitution `v = u^p`, with `p = Alpha/(2*Alpha-1)`, changes that power, including the Jacobian, to `u^(Alpha-1)`. The diagonal uses a dedicated 20-point Gauss–Jacobi rule for this weight. Define `Reg(u) = u^(1-Alpha) * f(h*u)`. Dividing by `Reg(u)` cancels the first factor already included in `GJWeights`.
 
 ```text
-C[1,1] = sum over q of GJWeights[q] * p * Reg(u^p)^2 / Reg(u)
-         where u = GJNodes[q]
+u            = GJNodes[q]
+GJWeights[q] = h * JacobiWeight[q] * Reg(u)
+C[1,1]       = sum over q of GJWeights[q] * p * Reg(u^p)^2 / Reg(u)
 ```
 
 ## Numerical checks
 
-For `Alpha = 0.6`, `Lambda = 2`, `T = 1`, and `N = 2`, the current implementation produces:
+With `Alpha = 0.6`, `Lambda = 2`, `T = 1`, and `N = 2`, the computed matrix is
 
 ```text
 0.5000000000   0.6634678689   0.1009611000
-0.6634678689   4.4086949713   0.1703289603
-0.1009611000   0.1703289603   0.0217983380
+0.6634678689   4.4086949713   0.1703903281
+0.1009611000   0.1703903281   0.0217983380
 ```
 
-Independent integration gives `C[1,1] = 4.4086944348` and `C[1,2] = 0.1703903236`. The one- and two-step grids and the 12 original pilot configurations all produced finite, exactly symmetric matrices with positive diagonal entries on this host. The reference uses an independent Mittag-Leffler evaluator, adaptive integration for the singular entries, and a 64-point rule for the smooth block. [Reference implementation](/home/saad.souilmi/dev_cpp/qrh_calib/scripts/rank_truncation/reference_pilot.py:42)
+Independent integration gives `C[1,1] = 4.4086944348` and `C[1,2] = 0.1703903236`. The reference uses an independent Mittag-Leffler evaluator, adaptive integration for the singular entries, and a 64-point rule for the smooth block. The four example grids (`N = 1, 2, 16, 128`) and the 12 pilot configurations all produced finite, exactly symmetric matrices with positive diagonal entries on this host. [Reference implementation](/home/saad.souilmi/dev_cpp/qrh_calib/scripts/rank_truncation/reference_pilot.py:42)
 
 The table gives the worst errors across `N = 128, 256, 512`. Each covariance discrepancy is divided by `sqrt(Cref[i,i] * Cref[j,j])`. In all 12 cases, `C[1,2]` was the worst entry, tied with its symmetric copy.
 
-| Pilot case | Alpha | Lambda | T | Largest standardized entry error | Largest relative error in C[1,1] |
-|:--|--:|--:|--:|--:|--:|
-| Mild | 0.85 | 0.1 | 1 | 2.47e-9 | 3.26e-10 |
-| Central | 0.60 | 1 | 1 | 4.77e-6 | 2.94e-9 |
-| Boundary | 0.51 | 3 | 1 | 3.51e-5 | 2.22e-15 |
-| Stress | 0.51 | 5 | 4.83504449 | 1.50e-4 | 1.24e-11 |
+| Pilot case | Alpha | Lambda | T | Previous cross-row error | Current cross-row error | Relative error in C[1,1] |
+|:--|--:|--:|--:|--:|--:|--:|
+| Mild | 0.85 | 0.1 | 1 | 2.47e-9 | 1.28e-8 | 3.26e-10 |
+| Central | 0.60 | 1 | 1 | 4.77e-6 | 3.14e-9 | 2.94e-9 |
+| Boundary | 0.51 | 3 | 1 | 3.51e-5 | 5.46e-11 | 2.22e-15 |
+| Stress | 0.51 | 5 | 4.83504449 | 1.50e-4 | 9.54e-11 | 1.24e-11 |
 
-### Why the cross terms matter for factorization
+### Why the old cross-row rule produced a negative eigenvalue
 
-The exact matrix is positive semidefinite because the variance of any weighted combination of its coordinates is the integral of a square. The implementation approximates different blocks with different quadrature rules. It enforces symmetry, but the assembled entries can still give a negative variance in a direction whose true variance is very small.
+**Cause.** For `C[1,j]` with `j >= 2`, the old 20-point Gauss–Jacobi rule accounted for the singular weight `v^(Alpha-1)`. The remaining Mittag-Leffler factor was finite at zero, but its first varying term was proportional to `v^Alpha`. Since `Alpha < 1`, its slope grows without bound as `v` approaches zero. The 20 nodes resolved that endpoint poorly in the stress case. The largest standardized error was `1.50e-4` at `C[1,2]`.
 
-At `N = 128` in the stress case, scaling each coordinate to unit variance gave a smallest eigenvalue of `-1.12e-8`. The same calculation on the reference gave `-3.26e-14`. Replacing **only** the computed cross terms and their symmetric copies with reference values moved the smallest eigenvalue to `-6.68e-13`. The first four Cholesky pivots were positive in this case, but an ordinary full Cholesky factorization failed. Entrywise accuracy, especially of `C[1,1]` alone, does not certify a dense reference factor.
+**How we isolated it.** In the exact matrix, the variance of any linear combination of coordinates is the integral of a square. Some combinations have variance very close to zero. Because the code integrates different blocks separately, an error in the cross row can push one of those variances below zero even when the matrix is symmetric. At `N = 128` in the stress case, the smallest eigenvalue after scaling to unit variance was `-1.12e-8`. Replacing only `C[1,j]` for `j >= 2` and their symmetric copies with reference values moved it to `-6.68e-13`. This isolated the cross row as the main source of the original discrepancy.
 
-A separate experiment kept the same kernel evaluator and changed the cross-term integral to `u = v^Alpha`. With `z = Lambda * h^Alpha`, the transformed integrand is:
+**Fix.** Set `u = v^Alpha` before applying the 20-point Gauss–Legendre rule. The Jacobian absorbs `v^(Alpha-1)`, and the Mittag-Leffler argument becomes linear in `u`. The other kernel is evaluated at `h * (j - 1 + u^(1/Alpha))`, which stays at least `h`. With this substitution, the stress-case error at `C[1,2]` fell to `9.54e-11`. The separate Gauss–Jacobi calculation for `C[1,1]` gave bit-for-bit identical values on all 16 test grids.
 
-```text
-(z / Alpha) * E(Alpha, Alpha, -z*u) * f(h * (j - 1 + u^(1/Alpha)))
-```
-
-A 20-point Gauss–Legendre rule on this expression reduced the maximum standardized cross-term error from `1.50e-4` to `9.54e-11` in that stress case. This experiment isolates an accuracy improvement to the cross row. The timings below use the current Gauss–Jacobi code.
+**Effect on factorization.** At `N = 128`, the corrected stress matrix has a smallest eigenvalue of `-6.65e-13` after scaling to unit variance. The independent reference gives `-3.26e-14`. Both values are slightly negative. The first seven Cholesky pivots in the corrected matrix were positive, but a full Cholesky factorization can still fail.
 
 The builder assumes a positive step count. With `N = 0`, the unsigned `NSteps - 1` underflows before scratch allocation. At `N = 1`, the smooth block is empty and the current allocation check depends on `malloc(0)` returning a non-null pointer.
 
 ## CPU build time
 
-![Mean CPU time per matrix for the current covariance builder compiled with O2 and with Ofast plus link-time optimization, from 16 to 2048 steps](cov_timings.png)
+![Mean CPU time per covariance matrix for O2 and Ofast from 16 to 2048 steps](cov_timings.png)
 
-The same profiler was compiled twice with G++ 11.4.0. The baseline uses `-O2 -march=native`. The aggressive build uses `-Ofast -march=native -flto`, enabling fast floating-point math and link-time optimization. At 1,024 steps the mean fell from 12.517 ms to 4.333 ms. At 2,048 steps it fell from 59.314 ms to 37.061 ms.
+Both builds use G++ 11.4.0 and `-march=native`. Switching from `-O2` to `-Ofast` reduced the mean time from 15.568 ms to 5.674 ms at 1,024 steps and from 79.767 ms to 47.009 ms at 2,048 steps.
 
-| N | O2 (ms) | Ofast + LTO (ms) | Speedup |
+| N | O2 (ms) | Ofast (ms) | Speedup |
 |--:|--:|--:|--:|
-| 16 | 0.073 ± 0.001 | 0.061 ± 0.002 | 1.19× |
-| 32 | 0.128 ± 0.003 | 0.095 ± 0.004 | 1.34× |
-| 64 | 0.252 ± 0.020 | 0.159 ± 0.005 | 1.58× |
-| 128 | 0.533 ± 0.015 | 0.301 ± 0.009 | 1.77× |
-| 256 | 1.295 ± 0.067 | 0.633 ± 0.018 | 2.05× |
-| 512 | 3.553 ± 0.181 | 1.597 ± 0.034 | 2.23× |
-| 1024 | 12.517 ± 1.385 | 4.333 ± 0.070 | 2.89× |
-| 2048 | 59.314 ± 3.946 | 37.061 ± 2.778 | 1.60× |
+| 16 | 0.100 ± 0.005 | 0.075 ± 0.003 | 1.34× |
+| 32 | 0.176 ± 0.007 | 0.118 ± 0.005 | 1.49× |
+| 64 | 0.346 ± 0.016 | 0.211 ± 0.018 | 1.64× |
+| 128 | 0.749 ± 0.028 | 0.405 ± 0.034 | 1.85× |
+| 256 | 1.831 ± 0.076 | 0.840 ± 0.038 | 2.18× |
+| 512 | 5.007 ± 0.141 | 2.085 ± 0.083 | 2.40× |
+| 1024 | 15.568 ± 0.211 | 5.674 ± 0.276 | 2.74× |
+| 2048 | 79.767 ± 1.384 | 47.009 ± 1.498 | 1.70× |
 
-Both binaries ran on the same pinned Intel Xeon Gold 6134 core, twice each in O2, Ofast, Ofast, O2 order. Each sweep used three warmups and 32 timed matrices per size. The table and error bars show the pooled mean and sample standard deviation across 64 matrices per build and size. Both axes are logarithmic. The timed call includes matrix allocation and all covariance entries. Model setup precedes the timed loop. [Profiler source](../src/bin/profile_cov.cpp)
+Each build ran three sweeps on the same pinned Intel Xeon Gold 6134 core. Each sweep used three warmups and 32 timed matrices per size. The table and error bars report the pooled mean and sample standard deviation over 96 matrices per build and size. Both axes are logarithmic. The timed call includes matrix allocation and all covariance entries. Model setup precedes the timed loop. [Profiler source](../src/bin/profile_cov.cpp)
 
-All eight grids used `Alpha = 0.6`, `Lambda = 2`, `T = 1`, and 20 quadrature nodes. Since `-Ofast` relaxes floating-point semantics, every output entry was also compared across builds. The largest absolute difference divided by `sqrt(C_O2[i,i] * C_O2[j,j])` was `3.75e-12` on these inputs.
+All eight grids used `Alpha = 0.6`, `Lambda = 2`, `T = 1`, and 20 quadrature nodes. Between the `-O2` and `-Ofast` builds, the largest absolute difference divided by `sqrt(C_O2[i,i] * C_O2[j,j])` was `3.75e-12`.

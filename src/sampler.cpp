@@ -83,24 +83,30 @@ MakeCorrMatrix(matrix* C, U64 NSteps, F64 Dt, model_params* P)
 
 	free(F);
 
-	/*
-	* For C_{i, j} i == 1 || j == 1 we use Gauss Jacobi quadrature because of
-	* singularity near 0.
-	*/
-	F64 GJNodes[N_GJ], GJWeights[N_GJ];
-	GaussJacobi(Dt, P, GJNodes, GJWeights);
+	// U = V^Alpha absorbs the singular power in C[1,j] for j >= 2.
+	F64 Alpha = P->Alpha;
+	F64 ArgScale = P->Lambda * pow(Dt, Alpha);
+	F64 InvAlpha = 1.0 / Alpha;
+	F64 LagNodes[N_GL], Weights[N_GL];
+	for (U64 q = 0; q < N_GL; ++q) {
+		F64 U = GLNodes[q];
+		LagNodes[q] = pow(U, InvAlpha);
+		Weights[q] = GLWeights[q] * ArgScale * InvAlpha * MLQuadEval(ArgScale * U, &P->Qf);
+	}
+
 	for (U64 j = 2; j <= NSteps; ++j) {
 		F64 Sum = 0;
-		for (U64 q = 0; q < N_GJ; ++q) {
-			Sum += GJWeights[q] * f(Dt * (j - 1 + GJNodes[q]), P);
+		for (U64 q = 0; q < N_GL; ++q) {
+			Sum += Weights[q] * f(Dt * (j - 1 + LagNodes[q]), P);
 		}
 		mat_at(C, 1, j) = Sum;
-		mat_at(C, j, 1) = Sum;	
+		mat_at(C, j, 1) = Sum;
 	}
-	// We compute C_{1, 1} seperatly as both terms in the integrand are singular
-	F64 Alpha = P->Alpha;
+
+	// Both kernel factors are singular in C[1,1].
+	F64 GJNodes[N_GJ], GJWeights[N_GJ];
+	GaussJacobi(Dt, P, GJNodes, GJWeights);
 	F64 Power = Alpha / (2.0*Alpha - 1.0);
-	F64 ArgScale = P->Lambda * pow(Dt, Alpha);
 	F64 KernelScale = ArgScale / Dt;
 
 	F64 C11 = 0;
