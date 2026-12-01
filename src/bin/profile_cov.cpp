@@ -32,6 +32,5 @@ main()
 		printf("N = %4d    %.3f ± %.3f ms / matrix\n", N,
 		       TSCToWall(Profile.AvgTicks, TimeUnit_Ms),
 		       TSCToWall(Profile.StdTicks, TimeUnit_Ms));
-		free(C.Data);
 	}
 }

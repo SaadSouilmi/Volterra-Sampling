@@ -19,6 +19,9 @@ internal F64 RandomUniformClosed(rng *R); // (0,1)
 internal F64 RandomNormal(rng *R);
 internal F64 RandomExponential(rng *R);
 
+// Multi dimensional normal, returns X \sim N(0, BB^T)
+internal void RandomNormalM(rng *R, vector *X, const matrix *B);
+
 // Sampling discrete distributions using the alias method
 // Samples in O(1), Setup in O(N)
 typedef struct Alias { U64 C1; U64 C2; F64 P; I32 Single; } Alias;

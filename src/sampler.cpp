@@ -179,3 +179,4 @@ GaussJacobi(F64 Dt, model_params *P, F64 *GJNodes, F64 *GJWeights)
 		GJWeights[J] = Dt * Weight * First;
 	}
 }
+

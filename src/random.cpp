@@ -149,6 +149,18 @@ RandomNormal(rng *Rng)
 	}
 }
 
+internal void
+RandomNormalM(rng *R, vector *X, vector* Z, const matrix *B)
+{
+	U64 N = B->NRows, r = B->NCols;
+	AssertAlways(X->N == r && Z->N == r);
+	
+	for (U64 k = 0; k <r; ++k) {
+		vec_at(Z, k) = RandomNormal(R);
+	}
+	MatVecMul(X, B, Z);
+}
+
 internal F64
 RandomExponential(rng *Rng)
 {
@@ -167,7 +179,6 @@ RandomExponential(rng *Rng)
 	}
 }
 
-
 internal U64 
 RandomCategorical(rng *R, const categorical* Cat)
 {
@@ -177,8 +188,6 @@ RandomCategorical(rng *R, const categorical* Cat)
 	return (RandomUniform(R) < A->P) ? A->C1 : A->C2;
 }
 
-// Sample a uniform in [0, N) via rejection sampling
-// TODO: Improve this could def be more efficient
 internal U64 
 RandomInt(rng *R, U64 N)
 {
