@@ -1,3 +1,5 @@
 #include "profile.cpp"
 #include "random.cpp"
 #include "mittag_leffler.cpp"
+#include "linalg.cpp"
+#include "sampler.cpp"

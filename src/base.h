@@ -2,6 +2,7 @@
 #define BASE_H
 
 #include <stdint.h>
+#include <stdio.h>
 
 #define PI 3.14159265358979323846
 
@@ -20,6 +21,7 @@ typedef float  F32;
 typedef double F64;
 typedef double _Complex complex64;
 
+#define ArrayCount(a) (sizeof(a) / sizeof((a)[0]))
 
 #define Min(a, b) (((a) < (b)) ? (a) : (b))
 #define Max(a, b) (((a) > (b)) ? (a) : (b))
@@ -29,5 +31,12 @@ typedef double _Complex complex64;
 #define global static
 #define local_persist static
 #define read_only static const
+
+#define AssertAlways(x) do { \
+    if (!(x)) { \
+        fprintf(stderr, "%s:%d: assertion failed: %s\n", __FILE__, __LINE__, #x); \
+        __builtin_trap(); \
+    } \
+} while (0)
 
 #endif
