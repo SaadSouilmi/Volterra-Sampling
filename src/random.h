@@ -20,7 +20,7 @@ internal F64 RandomNormal(rng *R);
 internal F64 RandomExponential(rng *R);
 
 // Multi dimensional normal, returns X \sim N(0, BB^T)
-internal void RandomNormalM(rng *R, vector *X, const matrix *B);
+internal void RandomNormalM(rng *R, vector *X, vector *Z, const matrix *B);
 
 // Sampling discrete distributions using the alias method
 // Samples in O(1), Setup in O(N)

@@ -12,7 +12,7 @@ MatInit(matrix* C)
 internal void
 MatZero(matrix* A)
 {
-	memset(A, 0, sizeof(F64)*A->NRows*A->NCols);
+	memset(A->Data, 0, sizeof(F64)*A->NRows*A->NCols);
 }
 
 internal void
@@ -94,7 +94,7 @@ VecInit(vector* X)
 internal void
 VecZero(vector* X)
 {
-	memset(X, 0, sizeof(F64)*X->N);
+	memset(X->Data, 0, sizeof(F64)*X->N);
 }
 
 internal void
@@ -119,7 +119,7 @@ Dot(const vector* X, const vector* Y)
 internal void 
 MatVecMul(vector* Y, const matrix* A, const vector* X)
 {
-	AssertAlways(A->NRows = Y->N && A->NCols == X->N);
+	AssertAlways(A->NRows == Y->N && A->NCols == X->N);
 
 	VecZero(Y);
 	for (U64 i = 0; i < Y->N; ++i) {

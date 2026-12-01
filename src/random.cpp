@@ -153,9 +153,8 @@ internal void
 RandomNormalM(rng *R, vector *X, vector* Z, const matrix *B)
 {
 	U64 N = B->NRows, r = B->NCols;
-	AssertAlways(X->N == r && Z->N == r);
 	
-	for (U64 k = 0; k <r; ++k) {
+	for (U64 k = 0; k < Z->N; ++k) {
 		vec_at(Z, k) = RandomNormal(R);
 	}
 	MatVecMul(X, B, Z);
